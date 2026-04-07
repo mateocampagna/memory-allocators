@@ -5,7 +5,7 @@
 
 
 typedef char ALIGN[16]; 
-// what store in block
+// size of payload, free status, and pointer to next block
 union header {
     struct {
         size_t size;
@@ -17,7 +17,7 @@ union header {
 
 typedef union header header_t;
 
-// head adn tail
+// head and tail
 header_t *head, *tail;
 
 // global lock -> before action acquire the lock, after action: relase lock
@@ -105,4 +105,29 @@ void free(void *block){
     // this block isnt the last one
     header->s.is_free=1;    
     pthread_mutex_unlock(&global_malloc_lock);    
+}
+
+void *calloc(size_t n, size_t nsize){
+    if(!n||!nsize) return NULL;
+    size_t size = n*nsize;
+    // check overflow
+    if(nsize != size/n) return NULL;
+    void* block = malloc(size);
+    if(!block) return NULL;
+    memset(block, 0, size);
+    return block;
+}
+
+void *realloc(void* block,  size_t size){
+    if(!block||!size) return malloc(size);
+    header_t *header = (header_t*)block-1;
+    void *new_block; 
+    if(header->s.size >= size) return block;
+    new_block=malloc(size);
+    if(new_block){
+        // thanks memcpy for so much srry for so little
+        memcpy(new_block, block, header->s.size);
+        free(block);
+    }
+    return new_block;
 }
